@@ -146,6 +146,8 @@ User-Agent: Index-Translate-Client/1.0
 
 ## 致谢
 
+- [小鲸鱼（gyx5019）](https://github.com/gyx5019/astrbot_plugin_index_translate) —— 原版插件作者
+
 - [bilibili/Index-Translate](https://github.com/bilibili/Index-Translate) —— 模型与公开 API
 
 ## License
