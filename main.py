@@ -4,7 +4,7 @@
     POST https://index-translate.bilibili.com/v1/chat/completions
 OpenAI 兼容格式、免鉴权、无需 API Key。
 
-触发：翻译 xxx / 翻译成日语 xxx / 译 xxx / tr xxx
+触发：tr [语言代码] 正文（别名：翻译、译）
 引用消息后只发「翻译」→ 翻译被引用的文字或图片。
 
 图片输出：把图丢给原生多模态模型（官方 2026-10-10 起全系列支持原生视觉），
@@ -26,7 +26,7 @@ from astrbot.api.star import Context, Star
 from .helpers import (
     DEFAULT_API_BASE,
     DEFAULT_MODEL,
-    LANG_ALIAS,
+    LANG_NAMES,
     build_image_prompt,
     build_prompt,
     fit_image,
@@ -77,22 +77,17 @@ class IndexTranslatePlugin(VoiceMixin, Star):
             pass
 
     # ---------------- 消息入口 ----------------
-    @filter.command("翻译", alias={"译", "tr"} | {
-        prefix + language
-        for prefix in ("翻译成", "翻译到", "翻译为", "译成")
-        for language in LANG_ALIAS
-    })
+    @filter.command("tr", alias={"翻译", "译"})
     async def translate_command(self, event: AstrMessageEvent):
-        """翻译文本、图片或引用消息，可指定目标语言。"""
+        """翻译：tr [语言代码] [正文]，支持引用消息。"""
         raw = (event.message_str or "").strip()
         parts = raw.split(maxsplit=1)
-        command = parts[0] if parts else ""
         payload = parts[1] if len(parts) > 1 else ""
         explicit_target = None
-        for prefix in ("翻译成", "翻译到", "翻译为", "译成"):
-            if command.startswith(prefix):
-                explicit_target = LANG_ALIAS.get(command[len(prefix):])
-                break
+        args = payload.split(maxsplit=1)
+        if args and args[0].lower() in LANG_NAMES:
+            explicit_target = args[0].lower()
+            payload = args[1] if len(args) > 1 else ""
         voice_on = bool(self.config.get("voice_translate", True))
         self._plog(f"收到指令 原文{len(raw)}字 参数{len(payload)}字")
 
@@ -130,8 +125,8 @@ class IndexTranslatePlugin(VoiceMixin, Star):
         if not text and not images and not voices:
             event.stop_event()
             yield event.plain_result(
-                "要翻什么？发「/翻译 内容」，或者引用消息/图片再发「/翻译」。\n"
-                "也能指定语言：「/翻译成日语 xxx」（前缀以 AstrBot 配置为准）"
+                "要翻什么？发「/tr 内容」，或者引用消息/图片再发「/tr」。\n"
+                "也能指定语言：「/tr ja xxx」（前缀以 AstrBot 配置为准）"
             )
             return
 
