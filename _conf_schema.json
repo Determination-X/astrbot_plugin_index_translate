@@ -30,7 +30,7 @@
       "ces_latn",
       "ell_grek"
     ],
-    "hint": "中文=zh，英语=en，日语=ja……也可以在指令里临时指定，如「/翻译成日语 xxx」"
+    "hint": "中文=zh，英语=en，日语=ja……也可以在指令里临时指定，如「/tr ja xxx」"
   },
   "model": {
     "type": "string",
@@ -91,7 +91,7 @@
   },
   "voice_translate": {
     "type": "bool",
-    "description": "语音翻译：引用语音后发「/翻译」，把语音转成文字再翻",
+    "description": "语音翻译：引用语音后发「/tr」，把语音转成文字再翻",
     "default": true
   },
   "voice_auto": {
