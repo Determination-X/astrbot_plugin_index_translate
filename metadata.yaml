@@ -4,16 +4,16 @@ short_desc: 翻译文本、图片和语音
 desc: |
   基于 bilibili/Index-Translate 的免费公开 API。
 
-  - 文本翻译：翻译 这句话
-  - 指定语言：翻译成日语 这句话
-  - 图片翻译：发图并在引用时发「翻译」，或直接发图配「翻译」任意文字
-  - 引用翻译：引用任意消息后只发「翻译」，自动翻被引用的文字或图片
+  - 文本翻译：/tr 这句话
+  - 指定语言：/tr ja 这句话
+  - 图片翻译：引用图片后发送 /tr，或直接发图配 /tr
+  - 引用翻译：引用消息后发送 /tr，支持文本、图片和语音
   - 长文本自动分段翻译后拼接
 
-  触发词：翻译 / 翻译成 / 译 / tr
-version: 0.2.0
+  原生命令：tr [语言代码] [正文]，别名：翻译、译。唤醒前缀遵循 AstrBot 配置。
+version: 0.3.0
 author: 小鲸鱼
-repo: https://github.com/gyx5019/astrbot_plugin_index_translate
+repo: https://github.com/Determination-X/astrbot_plugin_index_translate
 category: utility
 astrbot_version: ">=4.16,<5"
 support_platforms:
