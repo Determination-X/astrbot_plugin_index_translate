@@ -1,10 +1,4 @@
 {
-  "command_prefix": {
-    "type": "string",
-    "description": "翻译指令前缀",
-    "default": "/",
-    "hint": "必须显式输入前缀；空值仍使用 /，指令与正文之间需要空格。"
-  },
   "target_lang": {
     "type": "string",
     "description": "默认目标语言",
