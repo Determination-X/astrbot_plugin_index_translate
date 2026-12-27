@@ -88,12 +88,23 @@ LANG_ALIAS = {
     "保加利亚语": "bul_cyrl",
 }
 
-TRIGGER = re.compile(
-    r"^\s*(?:翻译成|翻译到|翻译为|翻译|译成|译|tr)\s*(.*)$", re.I | re.S
-)
-TARGET_PREFIX = re.compile(
-    r"^(?:成|到|为)?\s*([\u4e00-\u9fa5]{1,6}|[A-Za-z_]{2,10})\s*[:：,，]?\s*(.*)$", re.S
-)
+def parse_command(raw: str, prefix: str = "/") -> tuple[str | None, str] | None:
+    """Match explicit commands only; language and text must have a boundary."""
+    prefix = prefix.strip() or "/"
+    if not raw.startswith(prefix):
+        return None
+    command = raw[len(prefix):].strip()
+    aliases = "|".join(re.escape(x) for x in sorted(LANG_ALIAS, key=len, reverse=True))
+    match = re.fullmatch(
+        rf"(?:翻译(?:成|到|为)|译成)\s*({aliases})(?:\s+(.+))?",
+        command, re.S,
+    )
+    if match:
+        return LANG_ALIAS[match.group(1)], (match.group(2) or "").strip()
+    match = re.fullmatch(r"(?:翻译|译|tr)(?:\s+(.+))?", command, re.I | re.S)
+    if match:
+        return None, (match.group(1) or "").strip()
+    return None
 
 
 def strip_think(text: str) -> str:
