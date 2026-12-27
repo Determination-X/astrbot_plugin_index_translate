@@ -12,7 +12,7 @@ desc: |
 
   原生命令：tr [语言代码] [正文]，别名：翻译、译。唤醒前缀遵循 AstrBot 配置。
 version: 0.3.0
-author: 小鲸鱼
+author: 诶嘿怪awa
 repo: https://github.com/Determination-X/astrbot_plugin_index_translate
 category: utility
 astrbot_version: ">=4.16,<5"
