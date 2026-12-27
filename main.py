@@ -26,7 +26,7 @@ from astrbot.api.star import Context, Star
 from .helpers import (
     DEFAULT_API_BASE,
     DEFAULT_MODEL,
-    parse_command,
+    LANG_ALIAS,
     build_image_prompt,
     build_prompt,
     fit_image,
@@ -77,24 +77,23 @@ class IndexTranslatePlugin(VoiceMixin, Star):
             pass
 
     # ---------------- 消息入口 ----------------
-    @filter.event_message_type(filter.EventMessageType.ALL)
-    async def on_message(self, event: AstrMessageEvent):
+    @filter.command("翻译", alias={"译", "tr"} | {
+        prefix + language
+        for prefix in ("翻译成", "翻译到", "翻译为", "译成")
+        for language in LANG_ALIAS
+    })
+    async def translate_command(self, event: AstrMessageEvent):
+        """翻译文本、图片或引用消息，可指定目标语言。"""
         raw = (event.message_str or "").strip()
-        m = parse_command(raw, str(self.config.get("command_prefix") or "/"))
+        parts = raw.split(maxsplit=1)
+        command = parts[0] if parts else ""
+        payload = parts[1] if len(parts) > 1 else ""
+        explicit_target = None
+        for prefix in ("翻译成", "翻译到", "翻译为", "译成"):
+            if command.startswith(prefix):
+                explicit_target = LANG_ALIAS.get(command[len(prefix):])
+                break
         voice_on = bool(self.config.get("voice_translate", True))
-
-        # 没带「翻译」关键词：纯语音 + voice_auto 才自动走语音翻译
-        if not m:
-            if voice_on and not raw and self.config.get("voice_auto"):
-                voices = await self._collect_voices(event)
-                if voices:
-                    event.stop_event()
-                    async for r in self._voice_flow(
-                        event, voices, str(self.config.get("target_lang") or "zh")
-                    ):
-                        yield r
-            return
-        explicit_target, payload = m
         self._plog(f"收到指令 原文{len(raw)}字 参数{len(payload)}字")
 
         quoted_text = ""
@@ -130,10 +129,9 @@ class IndexTranslatePlugin(VoiceMixin, Star):
         text = payload or quoted_text
         if not text and not images and not voices:
             event.stop_event()
-            prefix = str(self.config.get("command_prefix") or "/").strip() or "/"
             yield event.plain_result(
-                f"要翻什么？发「{prefix}翻译 内容」，或者引用消息/图片再发「{prefix}翻译」。\n"
-                f"也能指定语言：「{prefix}翻译成日语 xxx」"
+                "要翻什么？发「/翻译 内容」，或者引用消息/图片再发「/翻译」。\n"
+                "也能指定语言：「/翻译成日语 xxx」（前缀以 AstrBot 配置为准）"
             )
             return
 
@@ -158,6 +156,21 @@ class IndexTranslatePlugin(VoiceMixin, Star):
             )
             return
         yield event.plain_result(result)
+
+    @filter.event_message_type(filter.EventMessageType.ALL)
+    async def on_voice_message(self, event: AstrMessageEvent):
+        """仅在开启自动语音翻译时处理纯语音消息。"""
+        if not self.config.get("voice_translate", True) or not self.config.get("voice_auto"):
+            return
+        if (event.message_str or "").strip():
+            return
+        voices = await self._collect_voices(event)
+        if voices:
+            event.stop_event()
+            async for result in self._voice_flow(
+                event, voices, str(self.config.get("target_lang") or "zh")
+            ):
+                yield result
 
     # ---------------- 纯文本 / 多模态 ----------------
     async def _translate(self, text: str, target: str, image_path: str | None) -> str:
