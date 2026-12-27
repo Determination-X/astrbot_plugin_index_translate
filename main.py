@@ -26,9 +26,7 @@ from astrbot.api.star import Context, Star
 from .helpers import (
     DEFAULT_API_BASE,
     DEFAULT_MODEL,
-    LANG_ALIAS,
-    TARGET_PREFIX,
-    TRIGGER,
+    parse_command,
     build_image_prompt,
     build_prompt,
     fit_image,
@@ -47,7 +45,7 @@ class IndexTranslatePlugin(VoiceMixin, Star):
     async def initialize(self):
         logger.info(
             f"[IndexTranslate] 已加载，模型 {self.config.get('model') or DEFAULT_MODEL}，"
-            f"默认目标语言 {self.config.get('target_lang') or 'en'}"
+            f"默认目标语言 {self.config.get('target_lang') or 'zh'}"
         )
 
     # ---------------- 日志 ----------------
@@ -82,7 +80,7 @@ class IndexTranslatePlugin(VoiceMixin, Star):
     @filter.event_message_type(filter.EventMessageType.ALL)
     async def on_message(self, event: AstrMessageEvent):
         raw = (event.message_str or "").strip()
-        m = TRIGGER.match(raw)
+        m = parse_command(raw, str(self.config.get("command_prefix") or "/"))
         voice_on = bool(self.config.get("voice_translate", True))
 
         # 没带「翻译」关键词：纯语音 + voice_auto 才自动走语音翻译
@@ -92,11 +90,11 @@ class IndexTranslatePlugin(VoiceMixin, Star):
                 if voices:
                     event.stop_event()
                     async for r in self._voice_flow(
-                        event, voices, str(self.config.get("target_lang") or "en")
+                        event, voices, str(self.config.get("target_lang") or "zh")
                     ):
                         yield r
             return
-        payload = (m.group(1) or "").strip()
+        explicit_target, payload = m
         self._plog(f"收到指令 原文{len(raw)}字 参数{len(payload)}字")
 
         quoted_text = ""
@@ -127,21 +125,15 @@ class IndexTranslatePlugin(VoiceMixin, Star):
                 except Exception as e:
                     logger.warning(f"[IndexTranslate] 语音取不到: {e}")
 
-        target = str(self.config.get("target_lang") or "en")
-        if payload:
-            tm = TARGET_PREFIX.match(payload)
-            if tm:
-                alias = LANG_ALIAS.get(tm.group(1))
-                if alias:
-                    target = alias
-                    payload = (tm.group(2) or "").strip()
+        target = explicit_target or str(self.config.get("target_lang") or "zh")
 
         text = payload or quoted_text
         if not text and not images and not voices:
             event.stop_event()
+            prefix = str(self.config.get("command_prefix") or "/").strip() or "/"
             yield event.plain_result(
-                "要翻什么？发「翻译 内容」，或者引用一条消息/图片再发「翻译」。\n"
-                "也能指定语言：「翻译成日语 xxx」"
+                f"要翻什么？发「{prefix}翻译 内容」，或者引用消息/图片再发「{prefix}翻译」。\n"
+                f"也能指定语言：「{prefix}翻译成日语 xxx」"
             )
             return
 
@@ -156,8 +148,8 @@ class IndexTranslatePlugin(VoiceMixin, Star):
         try:
             result = await self._translate(text, target, images[0] if images else None)
         except Exception as e:
-            logger.error(f"[IndexTranslate] 翻译失败: {e}")
-            yield event.plain_result(f"翻不动了：{e}")
+            logger.error(f"[IndexTranslate] 翻译失败: {type(e).__name__}")
+            yield event.plain_result("翻译失败，请稍后重试。")
             return
 
         if not result.strip():
@@ -213,9 +205,9 @@ class IndexTranslatePlugin(VoiceMixin, Star):
             )
         if r.status_code != 200:
             self._plog(f"翻译失败 HTTP {r.status_code}")
-            raise RuntimeError(f"HTTP {r.status_code}：{r.text[:160]}")
+            raise RuntimeError(f"HTTP {r.status_code}")
         data = r.json()
         choices = data.get("choices") or []
         if not choices:
-            raise RuntimeError(f"返回里没有 choices：{str(data)[:160]}")
+            raise RuntimeError("返回里没有 choices")
         return strip_think(choices[0].get("message", {}).get("content") or "")
